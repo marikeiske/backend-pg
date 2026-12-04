@@ -1,3 +1,4 @@
+import { requireEnv } from '../config/environment';
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller'; // Adicionado para registrar o controller
@@ -10,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }), // Configurando a estratégia padrão como JWT
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'yourSecretKey', // Use variável de ambiente para o segredo
+      secret: requireEnv('JWT_SECRET'), // Use variável de ambiente para o segredo
       signOptions: { expiresIn: '1h' }, // Tempo de expiração do token
     }),
   ],
