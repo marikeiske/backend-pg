@@ -1,3 +1,4 @@
+import { requireEnv } from '../config/environment';
 import {
   Controller,
   Post,
@@ -33,7 +34,7 @@ export class DocumentsController {
   ) {
     // Configuração do cliente OpenAI
     this.openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
+      apiKey: requireEnv('OPENAI_API_KEY'),
     });
   }
 
