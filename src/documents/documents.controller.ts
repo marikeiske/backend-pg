@@ -6,7 +6,8 @@ import {
   UploadedFile,
   UseInterceptors,
   BadRequestException,
-  Body,
+  Req,
+  UnauthorizedException,
   Query,
   Param,
   Res,
@@ -14,9 +15,12 @@ import {
   MessageEvent,
   UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request } from 'express';
+import { randomUUID } from 'crypto';
+import { mkdir, writeFile } from 'fs/promises';
+import { join } from 'path';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
+import { memoryStorage } from 'multer';
 import { DocumentsService } from './documents.service';
 import { OcrService } from '../ocr/ocr.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -42,27 +46,20 @@ export class DocumentsController {
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: './uploads',
-        filename: (req, file, callback) => {
-          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          callback(null, `${uniqueSuffix}-${file.originalname}`);
-        },
-      }),
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8, parts: 9 },
     }),
   )
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
-    @Body('userId') userId: string,
+    @Req() req: Request & { user: { userId: number } },
   ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
 
-    const userIdNumber = parseInt(userId, 10);
-    if (isNaN(userIdNumber)) {
-      throw new BadRequestException('Invalid userId. Must be a valid number.');
-    }
+    const userIdNumber = req.user?.userId;
+    if (!Number.isSafeInteger(userIdNumber) || userIdNumber <= 0) throw new UnauthorizedException();
 
     const user = await this.documentsService.findUserById(userIdNumber);
     if (!user) {
@@ -70,6 +67,19 @@ export class DocumentsController {
         `User with ID ${userIdNumber} does not exist.`,
       );
     }
+
+    const b = file.buffer;
+    const formats = [
+      { mime: 'application/pdf', ext: '.pdf', magic: Buffer.from('%PDF-') },
+      { mime: 'image/png', ext: '.png', magic: Buffer.from([137,80,78,71,13,10,26,10]) },
+      { mime: 'image/jpeg', ext: '.jpg', magic: Buffer.from([255,216,255]) },
+    ];
+    const format = formats.find(f => f.mime === file.mimetype && b.subarray(0, f.magic.length).equals(f.magic));
+    if (!format) throw new BadRequestException('Unsupported file format');
+    await mkdir('./uploads', { recursive: true, mode: 0o700 });
+    file.filename = randomUUID() + format.ext;
+    file.path = join('./uploads', file.filename);
+    await writeFile(file.path, b, { flag: 'wx', mode: 0o600 });
 
     const document = await this.documentsService.saveDocumentMetadata({
       filename: file.filename,
