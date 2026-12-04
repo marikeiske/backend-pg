@@ -1,3 +1,21 @@
+# Document OCR API — Research and Learning Prototype
+
+NestJS backend for document upload, text extraction and experimental LLM-assisted analysis.
+
+## Implementation
+
+The documents controller accepts authenticated uploads, stores metadata through the document service, invokes Tesseract OCR and attempts LLM analysis. PDF conversion uses ImageMagick. Prisma provides the persistence layer.
+
+## Development
+
+Install Node.js dependencies and configure a disposable development database and authorized API credentials. Inspect package scripts and Prisma migrations before running. ImageMagick and its PDF conversion dependencies are required for PDF processing.
+
+## Status and security
+
+Not production-ready. Verify document ownership against authenticated identity, upload validation, isolated temporary files, safe process invocation and current LLM API compatibility. Use synthetic documents only; review repository history and local configuration for sensitive artifacts before sharing. Do not commit secrets or personal documents.
+
+## Previous documentation
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>
